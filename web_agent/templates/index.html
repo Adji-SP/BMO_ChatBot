@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMO Console</title>
+    <!-- Import Quicksand for that rounded, friendly feel -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0b0f10;            /* app background (outside device) */
+            --shell: #2aa9a6;         /* BMO body teal */
+            --shell-dark: #1d7f7c;    /* shell shadow/edges */
+            --screen: #bff7d0;        /* mint screen */
+            --screen-border: #89d9b0; /* screen edge */
+            --panel: #0f1d1f;         /* chat panel */
+            --panel-2: #132629;       /* sidebar */
+            --text: #e8fff4;
+            --muted: #9bd9c2;
+
+            --btn-red: #e84b4b;
+            --btn-yellow: #f1c84b;
+            --btn-blue: #4aa3ff;
+            --btn-green: #3fe38a;
+        }
+
+        @keyframes float-breathe {
+            0% { transform: translateY(0) scale(1.0); opacity: 0.9; }
+            50% { transform: translateY(-4px) scale(1.02); opacity: 1; }
+            100% { transform: translateY(0) scale(1.0); opacity: 0.9; }
+        }
+
+        .face-idle-anim {
+            animation: float-breathe 4s ease-in-out infinite;
+        }
+
+        body {
+            margin: 0;
+            background: radial-gradient(80% 80% at 50% 30%, #111c1c 0%, var(--bg) 60%);
+            color: var(--text);
+            font-family: 'Quicksand', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: row;
+            overflow: hidden;
+        }
+
+        /* Sidebar Styles */
+        #sidebar {
+            width: 260px;
+            background: var(--panel-2);
+            border-right: 1px solid rgba(255,255,255,.06);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            padding: 14px;
+        }
+
+        #new-chat-btn {
+            background: var(--btn-green);
+            color: #1b1b1b;
+            border: none;
+            border-radius: 12px;
+            padding: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            width: 100%;
+            margin-bottom: 20px;
+            font-family: inherit;
+            box-shadow: 0 4px 0 rgba(0,0,0,.2);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        #new-chat-btn:hover { filter: brightness(1.1); }
+        #new-chat-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+
+        #session-list {
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+        
+        /* Custom scrollbar for sidebar */
+        #session-list::-webkit-scrollbar { width: 6px; }
+        #session-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+        .session-item {
+            padding: 12px 14px;
+            margin-bottom: 4px;
+            border-radius: 8px;
+            color: var(--muted);
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 0.95em;
+            transition: all 0.2s;
+        }
+        .session-item:hover { background: rgba(255,255,255,0.05); color: #fff; }
+        .session-item.active { 
+            background: rgba(42, 169, 166, 0.1); 
+            color: var(--screen); 
+            border: 1px solid var(--screen-border);
+            box-shadow: 0 0 10px rgba(191, 247, 208, 0.1);
+        }
+
+        /* Main Content wrapper */
+        #main-content {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* The Device (BMO) */
+        .device {
+            width: 760px;
+            background: linear-gradient(180deg, var(--shell) 0%, var(--shell-dark) 120%);
+            border-radius: 28px;
+            padding: 24px;
+            box-shadow: 0 24px 80px rgba(0,0,0,.55);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* BMO Label */
+        .device::after {
+            content: "BMO";
+            position: absolute;
+            top: 28px;
+            right: 30px;
+            font-weight: 900;
+            color: rgba(0,0,0,0.15);
+            font-size: 20px;
+            letter-spacing: 2px;
+            pointer-events: none;
+        }
+
+        /* Shiny highlight on shell */
+        .device::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 100px;
+            background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 40%);
+            border-radius: 28px 28px 0 0;
+            pointer-events: none;
+        }
+
+        .screen {
+            background: var(--screen);
+            border: 2px solid rgba(0,0,0,.08);
+            border-radius: 18px;
+            height: 360px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 6px 18px rgba(0,0,0,.10);
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+        
+        #face-image {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            /* Pixelated rendering for retro feel if images are pixel art */
+            image-rendering: pixelated; 
+        }
+
+        /* Decorative Buttons under screen */
+        .deco-buttons {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding-left: 12px;
+        }
+        .deco-btn {
+            width: 40px; 
+            height: 8px; 
+            border-radius: 4px;
+            background: rgba(0,0,0,0.2);
+        }
+        .deco-btn.blue { background: var(--btn-blue); box-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+        .deco-btn.green { background: var(--btn-green); box-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+        .deco-btn.red { background: var(--btn-red); box-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+        .deco-btn.yellow { background: var(--btn-yellow); box-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+
+        .chat {
+            background: var(--panel);
+            border-radius: 16px;
+            padding: 16px;
+            border: 1px solid rgba(255,255,255,.08);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        #chat-history {
+            height: 170px;
+            overflow-y: auto;
+            font-size: 15px;
+            line-height: 1.6;
+            padding-right: 10px;
+        }
+        
+        #chat-history::-webkit-scrollbar { width: 6px; }
+        #chat-history::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+        .message { margin-bottom: 10px; }
+        .message strong { color: var(--muted); font-weight: 700; margin-right: 5px; }
+        .message.bot { color: var(--text); }
+        .message.bot strong { color: var(--btn-green); }
+        .message.user { color: #ccc; }
+        .message.user strong { color: var(--btn-blue); }
+        .message.error { color: var(--btn-red); }
+
+        .inputRow {
+            display: flex;
+            gap: 12px;
+        }
+
+        #user-input {
+            flex: 1;
+            background: rgba(255,255,255,.05);
+            border: 2px solid rgba(255,255,255,.1);
+            color: var(--text);
+            border-radius: 12px;
+            padding: 14px 16px;
+            outline: none;
+            font-family: inherit;
+            font-size: 1rem;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        #user-input:focus {
+            background: rgba(255,255,255,.08);
+            border-color: rgba(255,255,255,.25);
+        }
+
+        #send-btn {
+            width: 90px;
+            border: none;
+            border-radius: 12px;
+            background: var(--btn-yellow);
+            color: #1b1b1b;
+            font-weight: 800;
+            font-size: 1rem;
+            font-family: inherit;
+            box-shadow: 0 6px 0 rgba(0,0,0,.25);
+            cursor: pointer;
+            transform: translateY(0);
+            transition: all 0.1s;
+        }
+        #send-btn:hover { filter: brightness(1.1); }
+        #send-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,.25);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <button id="new-chat-btn" onclick="createSession()">+ NEW GAME</button>
+        <div id="session-list"></div>
+    </div>
+
+    <div id="main-content">
+        <div class="device">
+            <div class="screen">
+                <img id="face-image" src="/static/faces/idle/001.png" alt="BMO Face">
+            </div>
+            
+            <div class="deco-buttons">
+                 <div class="deco-btn blue"></div>
+                 <div class="deco-btn green"></div>
+                 <div class="deco-btn red"></div>
+            </div>
+
+            <div class="chat">
+                <div id="chat-history"></div>
+                <div class="inputRow">
+                    <input type="text" id="user-input" placeholder="Type here..." autofocus>
+                    <button id="send-btn" onclick="sendMessage()">SEND</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const chatHistory = document.getElementById('chat-history');
+        const userInput = document.getElementById('user-input');
+        const faceImage = document.getElementById('face-image');
+        let currentFaceState = 'idle';
+        let faceAssets = {};
+        let animationInterval = null;
+
+        // Fetch assets on load
+        async function loadAssets() {
+            try {
+                const res = await fetch('/face_assets');
+                faceAssets = await res.json();
+                // Preload images
+                Object.values(faceAssets).flat().forEach(src => {
+                    const img = new Image();
+                    img.src = src;
+                });
+            } catch (e) { console.error("Failed to load assets", e); }
+        }
+
+        // Animation Logic
+        function startAnimation(state) {
+            if (animationInterval) clearInterval(animationInterval);
+            
+            const frames = faceAssets[state] || [];
+            if (frames.length > 1) {
+                let frameIndex = 0;
+                faceImage.src = frames[0]; // Start immediately
+                
+                // Speed depends on state
+                let speed = 200; 
+                if (state === 'thinking') speed = 300; // Slower thinking
+                if (state === 'speaking') speed = 100; // Fast speaking
+                if (state === 'listening') speed = 400; // Slow listening
+                
+                animationInterval = setInterval(() => {
+                    frameIndex = (frameIndex + 1) % frames.length;
+                    faceImage.src = frames[frameIndex];
+                }, speed);
+            } else if (frames.length === 1) {
+                faceImage.src = frames[0];
+            } else {
+                 // Fallback if no assets loaded yet
+            }
+        }
+
+        // Listen for typing to trigger "Listening" state
+        let typingTimer;
+        userInput.addEventListener("input", function() {
+            if (currentFaceState === 'idle') {
+                // Determine logic: 
+                // If we are idle, show listening.
+                // We need to stop the cloud polling from overriding us immediately.
+                // But cloud polling updates 'currentFaceState'.
+                // So... we can just locally set animation if state is idle.
+                startAnimation('listening');
+                
+                // Reset timer
+                clearTimeout(typingTimer);
+                typingTimer = setTimeout(() => {
+                    // Stop listening after 1s of no typing
+                   if (currentFaceState === 'idle') { 
+                       startAnimation('idle');
+                   }
+                }, 1000);
+            }
+        });
+
+        userInput.addEventListener("keypress", function(event) {
+            if (event.key === "Enter") {
+                sendMessage();
+            }
+        });
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            addMessage("You", text, "user");
+            userInput.value = "";
+            
+            // Immediate processing state
+            currentFaceState = 'thinking';
+            startAnimation('thinking');
+            playSound('thinking');
+            
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text })
+                });
+                
+                const data = await response.json();
+                addMessage("BMO", data.response, "bot");
+                
+                // Speak the response
+                speak(data.response, data.audio_url);
+                
+            } catch (e) {
+                addMessage("System", "Error: " + e, "error");
+            }
+        }
+
+        async function loadSessions() {
+            try {
+                const res = await fetch('/sessions');
+                const sessions = await res.json();
+                
+                const list = document.getElementById('session-list');
+                list.innerHTML = '';
+                
+                sessions.forEach(s => {
+                    const div = document.createElement('div');
+                    div.className = `session-item ${s.active ? 'active' : ''}`;
+                    div.innerText = s.title || "Untitled Chat";
+                    div.onclick = () => switchSession(s.id);
+                    
+                    // Delete button (propagation stopped)
+                    const del = document.createElement('span');
+                    del.innerText = " ×";
+                    del.style.color = "var(--btn-red)";
+                    del.style.float = "right";
+                    del.style.fontWeight = "bold";
+                    del.onclick = (e) => {
+                        e.stopPropagation();
+                        deleteSession(s.id);
+                    };
+                    div.appendChild(del);
+                    
+                    list.appendChild(div);
+                });
+            } catch (e) { console.error("Load sessions failed", e); }
+        }
+        
+        async function createSession() {
+            try {
+                const res = await fetch('/sessions', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({title: "New Chat"})
+                });
+                const data = await res.json();
+                if (data.status === 'created') {
+                    await loadSessions();
+                    await switchSession(data.id);
+                }
+            } catch (e) { console.error("Create session failed", e); }
+        }
+        
+        async function deleteSession(id) {
+            if (!confirm("Delete this chat?")) return;
+            try {
+                await fetch(`/sessions/${id}`, { method: 'DELETE' });
+                await loadSessions();
+                if (document.querySelector('.session-item.active') === null) {
+                     loadHistory();
+                }
+            } catch (e) { console.error("Delete failed", e); }
+        }
+        
+        async function switchSession(id) {
+            try {
+                await fetch(`/sessions/${id}/activate`, { method: 'POST' });
+                await loadSessions(); 
+                await loadHistory();
+            } catch (e) { console.error("Switch failed", e); }
+        }
+        
+        async function loadHistory() {
+            try {
+                const res = await fetch('/history');
+                const messages = await res.json();
+                
+                chatHistory.innerHTML = ''; 
+                messages.forEach(msg => {
+                    if (msg.role === 'system') return;
+                    const sender = msg.role === 'user' ? 'You' : 'BMO';
+                    const type = msg.role === 'user' ? 'user' : 'bot';
+                    addMessage(sender, msg.content, type);
+                });
+            } catch (e) { console.error("Load history failed", e); }
+        }
+        
+        // Initial load
+        window.onload = () => {
+            loadAssets().then(() => startAnimation('idle'));
+            loadSessions();
+            loadHistory();
+        };
+
+        function addMessage(sender, text, type) {
+            const div = document.createElement('div');
+            div.className = `message ${type}`;
+            div.innerHTML = `<strong>${sender}</strong> ${text}`;
+            chatHistory.appendChild(div);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        }
+
+        function speak(text, audioUrl) {
+            if (audioUrl) {
+                const audio = new Audio(audioUrl);
+                audio.volume = 1.0;
+                
+                audio.onended = function() {
+                    fetch('/finish_speaking', { method: 'POST' });
+                };
+                
+                audio.play().catch(e => {
+                    console.log("Audio play failed:", e);
+                });
+            } else {
+                fetch('/finish_speaking', { method: 'POST' });
+            }
+        }
+
+        let currentThinkingAudio = null;
+
+        function playSound(type) {
+            const sounds = {
+                'thinking': ['processing.wav', 'computing.wav', 'let_me_think.wav']
+            };
+            
+            const list = sounds[type] || [];
+            if (list.length > 0) {
+                const file = list[Math.floor(Math.random() * list.length)];
+                let folder = type; 
+                if (type === 'thinking') folder = 'thinking_sounds';
+                
+                const audio = new Audio(`/static/sounds/${folder}/${file}`);
+                audio.volume = 0.5;
+                
+                if (type === 'thinking') {
+                    if (currentThinkingAudio) {
+                        currentThinkingAudio.pause();
+                        currentThinkingAudio = null;
+                    }
+                    audio.loop = true;
+                    currentThinkingAudio = audio;
+                }
+                
+                audio.play().catch(e => console.log("Audio play failed:", e));
+            }
+        }
+        
+        function stopThinkingSound() {
+            if (currentThinkingAudio) {
+                currentThinkingAudio.pause();
+                currentThinkingAudio.currentTime = 0;
+                currentThinkingAudio = null;
+            }
+        }
+
+        // Poll for face updates
+        setInterval(async () => {
+            try {
+                const response = await fetch('/face');
+                const data = await response.json();
+                
+                // Only update if state changed
+                if (data.state !== currentFaceState) {
+                    currentFaceState = data.state;
+                    startAnimation(currentFaceState);
+                    
+                    // Sound visualization logic
+                    if (data.state === 'thinking') {
+                        playSound('thinking');
+                    } else {
+                        stopThinkingSound();
+                    }
+                }
+                
+                // Toggle Idle Animation CSS
+                if (currentFaceState === 'idle') {
+                    faceImage.classList.add('face-idle-anim');
+                } else {
+                    faceImage.classList.remove('face-idle-anim');
+                }
+            } catch (e) {
+                console.error("Face poll error:", e);
+            }
+        }, 500);
+
+    </script>
+</body>
+</html>

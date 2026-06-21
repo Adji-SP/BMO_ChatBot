@@ -1,0 +1,5 @@
+{
+    "text_model": "phi3.5",
+    "vision_model": "moondream",
+    "system_prompt_extras": ""
+}
